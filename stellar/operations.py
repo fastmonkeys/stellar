@@ -1,5 +1,6 @@
 import logging
 import re
+from urllib.parse import urlsplit, urlunsplit
 
 import sqlalchemy_utils
 
@@ -16,13 +17,8 @@ class NotSupportedDatabase(Exception):
 
 
 def get_engine_url(raw_conn, database):
-    url = str(raw_conn.engine.url)
-    if url.count('/') == 3 and url.endswith('/'):
-        return '%s%s' % (url, database)
-    else:
-        if not url.endswith('/'):
-            url += '/'
-        return '%s/%s' % ('/'.join(url.split('/')[0:-2]), database)
+    parts = urlsplit(str(raw_conn.engine.url))
+    return urlunsplit((parts.scheme, parts.netloc, '/%s' % database, parts.query, parts.fragment))
 
 
 def _get_pid_column(raw_conn):
@@ -65,7 +61,7 @@ def copy_database(raw_conn, from_database, to_database):
 
     if raw_conn.engine.dialect.name == 'postgresql':
         sqlalchemy_utils.functions.create_database(
-            '%s%s' % (raw_conn.engine.url, to_database),
+            get_engine_url(raw_conn, to_database),
             template=from_database
         )
     elif raw_conn.engine.dialect.name == 'mysql':
